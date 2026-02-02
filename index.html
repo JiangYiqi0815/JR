@@ -1,0 +1,519 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<title>♠️</title>
+
+<style>
+  body{background:#111;color:#fff;font-family:Arial;margin:0}
+  .wrap{max-width:720px;margin:0 auto;padding:18px 0 40px;text-align:center}
+
+  button{
+    font-size:26px;
+    padding:16px 22px;
+    margin:6px;
+    border-radius:10px;
+    border:3px solid transparent;
+    cursor:pointer;
+    transition: transform .12s ease, background-color .12s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  button:active{transform:scale(.97)}
+
+  .spade{background:#000;color:#fff;}
+  .heart{background:#b00000;color:#fff;}
+  .diamond{background:#6ecbff;color:#000;}
+  .club{background:#6fdc8c;color:#000;}
+
+  .rank{background:#f2f2f2;color:#111;}
+  .rank:active{background:#e6e6e6;}
+
+  .selected{
+    transform: scale(1.1);
+    border-color:#ffe600;
+    box-shadow: 0 0 0 2px rgba(255,230,0,.25);
+  }
+
+  .control{background:#444;color:#fff;font-size:22px;border-color:transparent}
+  .danger{background:#8b1e1e !important;border-color:#ff6666 !important;}
+  .disabled{opacity:.5;cursor:not-allowed;}
+
+  .section{margin-top:10px;}
+
+  :root{
+    --log-font: 24px;
+    --card-line: 30px;
+    --card-pad-y: 6px;
+    --card-pad-x: 10px;
+    --card-height: calc(var(--card-line) + (var(--card-pad-y) * 2) + 1px);
+  }
+
+  #log{
+    max-width:560px;
+    height: calc(var(--card-height) * 15 + 16px + 16px);
+    overflow-y:auto;
+    margin:18px auto 0;
+    font-size:var(--log-font);
+    text-align:left;
+    border:1px solid #333;
+    padding:8px;
+    border-radius:10px;
+    position:relative;
+    background:#0f0f0f;
+  }
+
+  .card{
+    border-bottom:1px solid #444;
+    cursor:pointer;
+    line-height: var(--card-line);
+    padding: var(--card-pad-y) var(--card-pad-x);
+    white-space: nowrap;
+  }
+  .card.editing{background:#333}
+  .card.deleteConfirm{background:#5a1a1a}
+
+  #scrollBtn{
+    position:sticky;
+    bottom:8px;
+    float:right;
+    font-size:14px;
+    padding:6px 10px;
+    background:#222;
+    color:#fff;
+    border-radius:8px;
+    margin-top:10px;
+    border:1px solid #555;
+  }
+
+  #info{
+    position:fixed;right:12px;bottom:12px;
+    background:#222;border:1px solid #555;
+    padding:10px 14px;font-size:15px;border-radius:10px;text-align:left;
+    z-index:9999;
+  }
+  #gear{cursor:pointer;margin-left:6px}
+  #deckMenu{
+    position:absolute;right:0;bottom:42px;
+    background:#111;border:1px solid #555;display:none;
+    border-radius:8px;overflow:hidden;
+  }
+  .deckItem{padding:8px 12px;cursor:pointer;white-space:nowrap}
+  .deckItem:hover{background:#333}
+  .check{color:#00ff66;margin-left:6px}
+
+  .noscriptBox{
+    max-width:560px;margin:14px auto;padding:12px;border:1px solid #aa4444;
+    background:#2a1111;border-radius:10px;font-size:16px;
+  }
+</style>
+</head>
+
+<body>
+<noscript>
+  <div class="noscriptBox">
+    ⚠️ 你的瀏覽器目前「JavaScript 被關閉/被外掛擋掉」，所以按鍵不會動。<br>
+    請到 Chrome 設定 → 網站設定 → JavaScript → 改成「允許」。
+  </div>
+</noscript>
+
+<div class="wrap">
+  <h2 style="margin:0 0 8px 0;">撲克牌記事本</h2>
+
+  <div class="section" id="suits">
+    <button class="spade" data-suit="♠">♠</button>
+    <button class="heart" data-suit="♥">♥</button>
+    <button class="diamond" data-suit="♦">♦</button>
+    <button class="club" data-suit="♣">♣</button>
+  </div>
+
+  <div class="section" id="nums1">
+    <button class="rank" data-num="A">A</button>
+    <button class="rank" data-num="2">2</button>
+    <button class="rank" data-num="3">3</button>
+    <button class="rank" data-num="4">4</button>
+    <button class="rank" data-num="5">5</button>
+    <button class="rank" data-num="6">6</button>
+  </div>
+
+  <div class="section" id="nums2">
+    <button class="rank" data-num="7">7</button>
+    <button class="rank" data-num="8">8</button>
+    <button class="rank" data-num="9">9</button>
+    <button class="rank" data-num="10">10</button>
+    <button class="rank" data-num="J">J</button>
+    <button class="rank" data-num="Q">Q</button>
+    <button class="rank" data-num="K">K</button>
+  </div>
+
+  <div class="section" id="controls">
+    <button class="control" id="btnDelete">⬅ 刪除</button>
+    <button class="control" id="btnClear">🗑 清空</button>
+    <button class="control" id="btnUndo">↩ 返回上一步</button>
+    <button class="control" id="copyBtn">📋 複製</button>
+    <button class="control" id="btnExport">💾 導出</button>
+  </div>
+
+  <div id="log">
+    <button id="scrollBtn">⬇ 最新</button>
+  </div>
+</div>
+
+<div id="info">
+  剩餘牌：<span id="remainPct">100</span>%（<span id="remainCnt">312</span> 張）
+  <span id="gear">⚙️</span>
+  <div id="deckMenu">
+    <div class="deckItem" data-deck="6">6 副牌 <span id="check6" class="check">✔</span></div>
+    <div class="deckItem" data-deck="8">8 副牌 <span id="check8" class="check"></span></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ====== 狀態 ======
+  let currentSuit = "";
+  let suitBtn = null;
+  let lastRankBtn = null;
+
+  let cards = [];
+  let editIndex = null;
+
+  let TOTAL = 312;
+  let deleteArmed = false;
+  let clearArmed = false;
+
+  // ====== 元件 ======
+  const log = document.getElementById("log");
+  const scrollBtn = document.getElementById("scrollBtn");
+
+  const btnDelete = document.getElementById("btnDelete");
+  const btnClear  = document.getElementById("btnClear");
+  const btnUndo   = document.getElementById("btnUndo");
+  const copyBtn   = document.getElementById("copyBtn");
+  const btnExport = document.getElementById("btnExport");
+
+  // ====== 自動保存 ======
+  const LS_KEY = "card_note_state_v1";
+
+  function saveToLocal(){
+    const payload = { cards, TOTAL };
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(payload)); }catch(e){}
+  }
+
+  function loadFromLocal(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(!raw) return;
+      const data = JSON.parse(raw);
+      if(Array.isArray(data.cards)) cards = data.cards;
+      if(Number.isFinite(data.TOTAL)) TOTAL = data.TOTAL;
+    }catch(e){}
+  }
+
+  // ====== Undo：倒退 2 步 ======
+  const MAX_UNDO = 2;
+  let undoStack = [];
+
+  function snapshot(){
+    return { cards: cards.slice(), TOTAL: TOTAL };
+  }
+
+  function pushUndo(){
+    undoStack.push(snapshot());
+    if(undoStack.length > MAX_UNDO) undoStack.shift();
+    updateUndoButton();
+  }
+
+  function updateUndoButton(){
+    if(undoStack.length > 0){
+      btnUndo.classList.remove("disabled");
+      btnUndo.disabled = false;
+      btnUndo.textContent = "↩ 返回上一步";
+    }else{
+      btnUndo.classList.add("disabled");
+      btnUndo.disabled = true;
+      btnUndo.textContent = "↩ 返回上一步";
+    }
+  }
+
+  function undo(){
+    if(undoStack.length === 0) return;
+
+    const prev = undoStack.pop();
+    cards = prev.cards.slice();
+    TOTAL = prev.TOTAL;
+
+    cancelEdit();
+    cancelDeleteConfirm();
+    resetClearConfirm();
+    clearSuit();
+    clearRankSelection();
+
+    render(false);
+    saveToLocal();
+    updateUndoButton();
+  }
+
+  // ====== 小工具 ======
+  function scrollToLatest(){ log.scrollTop = log.scrollHeight; }
+
+  function clearRankSelection(){
+    if(lastRankBtn){
+      lastRankBtn.classList.remove("selected");
+      lastRankBtn = null;
+    }
+  }
+
+  function setRankSelected(btn){
+    clearRankSelection();
+    btn.classList.add("selected");
+    lastRankBtn = btn;
+  }
+
+  function cancelEdit(){
+    editIndex = null;
+    document.querySelectorAll(".card").forEach(c=>c.classList.remove("editing"));
+  }
+
+  function cancelDeleteConfirm(){
+    deleteArmed = false;
+    document.querySelectorAll(".deleteConfirm").forEach(c=>c.classList.remove("deleteConfirm"));
+  }
+
+  function resetClearConfirm(){
+    clearArmed = false;
+    btnClear.textContent = "🗑 清空";
+    btnClear.classList.remove("danger");
+  }
+
+  function setSuit(s, btn){
+    cancelDeleteConfirm();
+    resetClearConfirm();
+    clearRankSelection();
+
+    currentSuit = s;
+    if(suitBtn) suitBtn.classList.remove("selected");
+    suitBtn = btn;
+    btn.classList.add("selected");
+  }
+
+  function clearSuit(){
+    currentSuit = "";
+    if(suitBtn) suitBtn.classList.remove("selected");
+    suitBtn = null;
+  }
+
+  function setDeck(n){
+    cancelDeleteConfirm();
+    resetClearConfirm();
+
+    pushUndo();
+    TOTAL = n * 52;
+
+    document.getElementById("check6").innerText = (n===6) ? "✔" : "";
+    document.getElementById("check8").innerText = (n===8) ? "✔" : "";
+    document.getElementById("deckMenu").style.display = "none";
+
+    render(false);
+    saveToLocal();
+  }
+
+  function addCard(num, rankBtn){
+    cancelDeleteConfirm();
+    resetClearConfirm();
+
+    if(!currentSuit) return;
+
+    setRankSelected(rankBtn);
+    pushUndo();
+
+    const card = `${currentSuit} ${num}`;
+
+    if(editIndex !== null){
+      cards[editIndex] = card;
+      const idx = editIndex;
+      editIndex = null;
+
+      clearSuit();
+      render(false);
+
+      setTimeout(()=>{
+        const list = document.querySelectorAll(".card");
+        if(list[idx]) list[idx].classList.remove("editing");
+      }, 1000);
+    }else{
+      cards.push(card);
+      clearSuit();
+      render(true);
+    }
+
+    saveToLocal();
+  }
+
+  function deleteLatest(){
+    resetClearConfirm();
+    cancelEdit();
+
+    if(!cards.length) return;
+
+    if(!deleteArmed){
+      scrollToLatest();
+      render(false);
+      const list = document.querySelectorAll(".card");
+      if(list.length) list[list.length - 1].classList.add("deleteConfirm");
+      deleteArmed = true;
+      return;
+    }
+
+    pushUndo();
+    cards.pop();
+    deleteArmed = false;
+
+    render(false);
+    saveToLocal();
+  }
+
+  function clearAll(){
+    cancelDeleteConfirm();
+    cancelEdit();
+    clearSuit();
+
+    if(!cards.length){
+      resetClearConfirm();
+      return;
+    }
+
+    if(!clearArmed){
+      clearArmed = true;
+      btnClear.textContent = "⚠ 再按一次確認清空";
+      btnClear.classList.add("danger");
+      return;
+    }
+
+    pushUndo();
+    cards = [];
+    resetClearConfirm();
+    clearRankSelection();
+
+    render(false);
+    saveToLocal();
+  }
+
+  async function copyText(){
+    cancelDeleteConfirm();
+    resetClearConfirm();
+    if(!cards.length) return;
+
+    const text = cards.map((c,i)=>`${i+1}. ${c}`).join("\n");
+    try{
+      await navigator.clipboard.writeText(text);
+      copyBtn.textContent = "✅ 已複製";
+    }catch(e){
+      prompt("瀏覽器擋了自動複製，這裡已準備好文字，直接全選複製：", text);
+      copyBtn.textContent = "✅ 可手動複製";
+    }
+    setTimeout(()=>copyBtn.textContent="📋 複製",1000);
+  }
+
+  function exportText(){
+    cancelDeleteConfirm();
+    resetClearConfirm();
+
+    const text = cards.map((c,i)=>`${i+1}. ${c}`).join("\n");
+    const blob = new Blob([text], {type:"text/plain"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "cards.txt";
+    a.click();
+  }
+
+  function render(autoScroll){
+    log.querySelectorAll(".card").forEach(c=>c.remove());
+
+    cards.forEach((c,i)=>{
+      const d = document.createElement("div");
+      d.className = "card";
+      d.textContent = `${i+1}. ${c}`;
+      d.addEventListener("click",(e)=>{
+        e.stopPropagation();
+        cancelDeleteConfirm();
+        resetClearConfirm();
+
+        editIndex = i;
+        document.querySelectorAll(".card").forEach(x=>x.classList.remove("editing"));
+        d.classList.add("editing");
+      });
+      log.insertBefore(d, scrollBtn);
+    });
+
+    const remain = TOTAL - cards.length;
+    document.getElementById("remainCnt").innerText = remain;
+    document.getElementById("remainPct").innerText = Math.max(0, Math.round(remain / TOTAL * 100));
+
+    if(autoScroll) scrollToLatest();
+  }
+
+  // ====== 綁定事件 ======
+  document.querySelectorAll("#suits button").forEach(btn=>{
+    btn.addEventListener("click", ()=> setSuit(btn.dataset.suit, btn));
+  });
+
+  document.querySelectorAll("#nums1 button, #nums2 button").forEach(btn=>{
+    btn.addEventListener("click", ()=> addCard(btn.dataset.num, btn));
+  });
+
+  scrollBtn.addEventListener("click", scrollToLatest);
+
+  btnDelete.addEventListener("click", deleteLatest);
+  btnClear.addEventListener("click", clearAll);
+  btnUndo.addEventListener("click", undo);
+
+  copyBtn.addEventListener("click", copyText);
+  btnExport.addEventListener("click", exportText);
+
+  document.getElementById("gear").addEventListener("click", ()=>{
+    const m = document.getElementById("deckMenu");
+    m.style.display = (m.style.display === "block") ? "none" : "block";
+  });
+
+  document.querySelectorAll("#deckMenu .deckItem").forEach(item=>{
+    item.addEventListener("click", ()=> setDeck(Number(item.dataset.deck)));
+  });
+
+  document.addEventListener("click",(ev)=>{
+    const insideLog = log.contains(ev.target);
+    const insideUI =
+      document.getElementById("suits").contains(ev.target) ||
+      document.getElementById("nums1").contains(ev.target) ||
+      document.getElementById("nums2").contains(ev.target) ||
+      document.getElementById("controls").contains(ev.target) ||
+      document.getElementById("info").contains(ev.target);
+
+    if(!insideLog && !insideUI){
+      cancelEdit();
+      cancelDeleteConfirm();
+      resetClearConfirm();
+      return;
+    }
+
+    if(insideLog){
+      const isCard = ev.target && ev.target.classList && ev.target.classList.contains("card");
+      const isScroll = ev.target && ev.target.id === "scrollBtn";
+      if(!isCard && !isScroll){
+        cancelEdit();
+        cancelDeleteConfirm();
+        resetClearConfirm();
+      }
+    }
+  });
+
+  // ====== 啟動 ======
+  loadFromLocal();
+  document.getElementById("check6").innerText = (TOTAL===312) ? "✔" : "";
+  document.getElementById("check8").innerText = (TOTAL===416) ? "✔" : "";
+
+  render(false);
+  updateUndoButton();
+})();
+</script>
+</body>
+</html>
